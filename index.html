@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1210">
+<meta name="description" content="Karlion Fitness: home dumbbell training, plate calculator, progress and Kenyan meal plan.">
+<title>Karlion Fitness</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5/800.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5/600.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --color-ink: #0d1210;
+    --color-panel: #151d19;
+    --color-raise: #1c2621;
+    --color-line: #26332c;
+    --color-go: #2fd27a;
+    --color-volt: #f4c430;
+    --color-fog: #e8f0eb;
+    --color-mute: #8fa398;
+    --color-warn: #ff8a5c;
+    --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --font-body: "Barlow", system-ui, sans-serif;
+  }
+</style>
+<style>
+  html { -webkit-tap-highlight-color: transparent; }
+  body { font-family: "Barlow", system-ui, sans-serif; }
+  .display { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .01em; }
+  button, input, select { font: inherit; }
+  button:focus-visible, input:focus-visible, label:focus-within { outline: 3px solid #f4c430; outline-offset: 2px; }
+  .plate { display:inline-block; width:9px; height:26px; border-radius:3px; background:#f4c430; box-shadow: inset -2px 0 0 rgba(0,0,0,.25); }
+  .plate.sm { width:7px; height:20px; }
+  .bar { display:inline-block; height:6px; width:22px; background:#8fa398; border-radius:3px; align-self:center; }
+  .setbox { width:48px; height:48px; border-radius:14px; border:2px solid #26332c; display:grid; place-items:center; font-weight:600; color:#8fa398; background:#1c2621; transition: background .15s, border-color .15s, color .15s; }
+  .setbox[aria-pressed="true"] { background:#2fd27a; border-color:#2fd27a; color:#0d1210; }
+  .tab[aria-current="page"] { color:#f4c430; }
+  .tab[aria-current="page"] .dot { background:#f4c430; }
+  input[type=range] { -webkit-appearance:none; appearance:none; height:10px; border-radius:6px; background:#26332c; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:34px; height:34px; border-radius:50%; background:#f4c430; border:4px solid #0d1210; box-shadow:0 0 0 2px #f4c430; }
+  input[type=range]::-moz-range-thumb { width:28px; height:28px; border-radius:50%; background:#f4c430; border:4px solid #0d1210; }
+  .ring { transform: rotate(-90deg); transform-origin: 50% 50%; }
+  dialog::backdrop { background: rgba(5,8,7,.82); }
+  dialog { max-width: 32rem; width: calc(100% - 2rem); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  .pulse { animation: pulse 1.2s ease-in-out 2; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(244,196,48,.25); } }
+  .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem); }
+</style>
+</head>
+<body class="bg-ink text-fog min-h-screen">
+
+<header class="max-w-xl mx-auto px-4 pt-5 pb-3">
+  <div class="flex items-center justify-between">
+    <div>
+      <p class="display text-3xl font-extrabold leading-none">KARLION <span class="text-go">FITNESS</span></p>
+      <p id="today-label" class="text-mute text-sm mt-1"></p>
+    </div>
+    <div id="streak-chip" class="rounded-2xl bg-panel border border-line px-3 py-2 text-right">
+      <p class="display text-2xl font-extrabold text-volt leading-none" id="streak-num">0</p>
+      <p class="text-[11px] text-mute leading-tight">training<br>streak</p>
+    </div>
+  </div>
+  <p id="quote" class="mt-4 text-[15px] text-fog/90 border-l-4 border-volt pl-3 italic"></p>
+</header>
+
+<main class="max-w-xl mx-auto px-4 pb-48">
+
+  <!-- TODAY -->
+  <section id="view-today" data-view>
+    <nav class="flex gap-2 mt-2 overflow-x-auto pb-1" aria-label="Pick a training day" id="day-picker"></nav>
+    <div id="today-body" class="mt-4"></div>
+  </section>
+
+  <!-- PLATES -->
+  <section id="view-plates" data-view hidden>
+    <h2 class="display text-3xl font-extrabold mt-2">Plate calculator</h2>
+    <p class="text-mute mt-1">Each plate is 3 kg. You have 12 plates (36 kg). Handle weight is not counted.</p>
+    <div class="mt-5 rounded-3xl bg-panel border border-line p-5">
+      <p class="text-mute text-sm">Weight per dumbbell</p>
+      <p class="display text-6xl font-extrabold text-volt leading-none mt-1"><span id="pc-kg">12</span><span class="text-3xl text-fog"> kg</span></p>
+      <div id="pc-visual" class="mt-6 flex items-center justify-center h-24" aria-hidden="true"></div>
+      <label for="pc-range" class="sr-only">Weight per dumbbell in kilograms</label>
+      <input id="pc-range" type="range" min="6" max="18" step="3" value="12" class="w-full mt-5">
+      <div class="flex justify-between text-mute text-sm mt-2"><span>6</span><span>9</span><span>12</span><span>15</span><span>18</span></div>
+      <p id="pc-text" class="mt-5 text-lg font-semibold"></p>
+      <p id="pc-note" class="mt-2 text-mute"></p>
+    </div>
+    <div class="mt-4 rounded-3xl bg-panel border border-line p-5">
+      <h3 class="display text-xl font-extrabold">Quick table</h3>
+      <div id="pc-table" class="mt-3 divide-y divide-line"></div>
+    </div>
+  </section>
+
+  <!-- PROGRESS -->
+  <section id="view-progress" data-view hidden>
+    <h2 class="display text-3xl font-extrabold mt-2">Progress</h2>
+    <div class="grid grid-cols-3 gap-3 mt-4" id="stats"></div>
+
+    <div class="mt-4 rounded-3xl bg-panel border border-line p-5">
+      <div class="flex items-baseline justify-between">
+        <h3 class="display text-xl font-extrabold">Body weight</h3>
+        <p class="text-mute text-sm">Goal <span class="text-volt font-semibold" id="goal-kg">70</span> kg</p>
+      </div>
+      <div id="chart" class="mt-3"></div>
+      <p class="text-mute text-sm mt-2"><span class="inline-block w-3 h-1 bg-go align-middle mr-1 rounded"></span>your weight <span class="inline-block w-3 h-1 bg-volt/50 align-middle ml-3 mr-1 rounded"></span>lean-gain lane (0.25–0.5 kg a week)</p>
+      <form id="weigh-form" class="mt-5 flex gap-2">
+        <label for="weigh-input" class="sr-only">Today's weight in kilograms</label>
+        <input id="weigh-input" inputmode="decimal" type="number" step="0.1" min="30" max="150" placeholder="Your weight (kg)" class="flex-1 min-w-0 rounded-2xl bg-raise border border-line px-4 h-14 text-lg">
+        <button class="rounded-2xl bg-go text-ink font-semibold px-5 h-14">Save</button>
+      </form>
+      <p id="weigh-hint" class="text-mute text-sm mt-2"></p>
+      <div id="weigh-list" class="mt-4 divide-y divide-line"></div>
+    </div>
+
+    <div class="mt-4 rounded-3xl bg-panel border border-line p-5">
+      <h3 class="display text-xl font-extrabold">Is the plan working?</h3>
+      <p id="verdict" class="mt-2"></p>
+    </div>
+
+    <div class="mt-4 rounded-3xl bg-panel border border-line p-5">
+      <h3 class="display text-xl font-extrabold">Settings</h3>
+      <div class="grid grid-cols-2 gap-3 mt-3">
+        <label class="text-sm text-mute">Start weight (kg)
+          <input id="set-start" type="number" step="0.1" class="mt-1 w-full rounded-xl bg-raise border border-line px-3 h-12 text-fog text-base">
+        </label>
+        <label class="text-sm text-mute">Goal weight (kg)
+          <input id="set-goal" type="number" step="0.1" class="mt-1 w-full rounded-xl bg-raise border border-line px-3 h-12 text-fog text-base">
+        </label>
+      </div>
+      <button id="reset-btn" class="mt-4 w-full rounded-2xl border border-warn text-warn h-12 font-semibold">Clear all my data</button>
+    </div>
+  </section>
+
+  <!-- FOOD -->
+  <section id="view-food" data-view hidden>
+    <h2 class="display text-3xl font-extrabold mt-2">Eat to grow</h2>
+    <p class="text-mute mt-1">Lean gain: about 0.25–0.5 kg a week. Aim for roughly 120 g of protein a day, which is about 2 g for every kg you weigh.</p>
+    <div id="food-progress" class="mt-4"></div>
+    <div id="meals" class="mt-3 space-y-3"></div>
+    <div class="mt-3 rounded-3xl bg-panel border border-line p-5">
+      <div class="flex items-baseline justify-between">
+        <h3 class="display text-xl font-extrabold">💧 Water</h3>
+        <p class="text-mute text-sm"><span id="water-l">0</span> of 2.5 L</p>
+      </div>
+      <div id="water" class="mt-3 grid grid-cols-5 gap-2"></div>
+      <p class="text-mute text-sm mt-2">One tap = one 250 ml glass. Drink an extra glass on training days.</p>
+    </div>
+    <div class="mt-3 rounded-3xl bg-panel border border-line p-5" id="sleep-card"></div>
+    <div class="mt-3 rounded-3xl bg-raise border border-line p-5">
+      <h3 class="display text-xl font-extrabold">If the scale doesn't move</h3>
+      <p class="mt-2">If your Monday weight has not gone up for two weeks in a row, add one more thing a day, and keep the rest the same:</p>
+      <ul class="mt-2 space-y-1 list-disc pl-5">
+        <li>a big cup of uji made with milk and a spoon of groundnut paste, or</li>
+        <li>half an avocado with lunch and supper, or</li>
+        <li>2 more eggs at breakfast.</li>
+      </ul>
+      <p class="mt-2 text-mute text-sm">If you gain more than 0.5 kg a week for three weeks, cut one serving of ugali or rice. Faster than that is mostly fat.</p>
+    </div>
+  </section>
+</main>
+
+<!-- Workout timer bar -->
+<div id="timer-bar" class="fixed left-0 right-0 bottom-[76px] z-20 hidden">
+  <div class="max-w-xl mx-auto px-4">
+    <div class="rounded-2xl bg-volt text-ink flex items-center justify-between px-4 h-14 shadow-lg">
+      <p class="font-semibold">Workout <span class="display text-2xl font-extrabold ml-1" id="timer-left">45:00</span></p>
+      <button id="timer-stop" class="font-semibold underline underline-offset-4 h-12 px-2">Finish workout</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom tabs -->
+<nav class="fixed bottom-0 left-0 right-0 z-30 bg-ink/95 backdrop-blur border-t border-line safe-bottom" aria-label="Main">
+  <div class="max-w-xl mx-auto grid grid-cols-4">
+    <button class="tab flex flex-col items-center gap-1 pt-3 h-[68px] text-mute" data-tab="today"><span class="text-xl">🏋️</span><span class="text-xs font-semibold">Today</span></button>
+    <button class="tab flex flex-col items-center gap-1 pt-3 h-[68px] text-mute" data-tab="plates"><span class="text-xl">🟨</span><span class="text-xs font-semibold">Plates</span></button>
+    <button class="tab flex flex-col items-center gap-1 pt-3 h-[68px] text-mute" data-tab="progress"><span class="text-xl">📈</span><span class="text-xs font-semibold">Progress</span></button>
+    <button class="tab flex flex-col items-center gap-1 pt-3 h-[68px] text-mute" data-tab="food"><span class="text-xl">🍳</span><span class="text-xs font-semibold">Food</span></button>
+  </div>
+</nav>
+
+<!-- Rest timer -->
+<dialog id="rest-dlg" class="rounded-3xl bg-panel text-fog border border-line p-0 m-auto">
+  <div class="p-6 text-center">
+    <p class="text-mute">Rest</p>
+    <div class="relative w-56 h-56 mx-auto mt-2">
+      <svg viewBox="0 0 120 120" class="w-full h-full">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#26332c" stroke-width="10"/>
+        <circle id="rest-ring" class="ring" cx="60" cy="60" r="52" fill="none" stroke="#2fd27a" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/>
+      </svg>
+      <p id="rest-left" class="display absolute inset-0 grid place-items-center text-6xl font-extrabold">90</p>
+    </div>
+    <p id="rest-next" class="mt-3 text-mute min-h-6"></p>
+    <div class="grid grid-cols-2 gap-3 mt-5">
+      <button id="rest-add" class="rounded-2xl bg-raise border border-line h-14 font-semibold">+15 s</button>
+      <button id="rest-skip" class="rounded-2xl bg-go text-ink h-14 font-semibold">Done resting</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Form guide -->
+<dialog id="form-dlg" class="rounded-3xl bg-panel text-fog border border-line p-0 m-auto">
+  <div class="p-6">
+    <p id="form-group" class="text-mute text-sm"></p>
+    <h3 id="form-title" class="display text-3xl font-extrabold leading-tight"></h3>
+    <ol id="form-steps" class="mt-4 space-y-3"></ol>
+    <div class="mt-5 rounded-2xl bg-warn/10 border border-warn/40 p-4">
+      <p class="font-semibold text-warn">Common mistake</p>
+      <p id="form-mistake" class="mt-1"></p>
+    </div>
+    <button id="form-close" class="mt-5 w-full rounded-2xl bg-go text-ink h-14 font-semibold">Got it</button>
+  </div>
+</dialog>
+
+<script>
+/* ---------------- Data ---------------- */
+const PLATE_KG = 3, TOTAL_PLATES = 12;
+
+const EX = {
+  floorPress: { name:'Dumbbell floor press', emoji:'💪', group:'Chest', load:'pair',
+    steps:['Lie on the floor, knees bent, a dumbbell in each hand above your chest, palms facing your feet.',
+           'Lower slowly for 2 seconds until your upper arms touch the floor, elbows about 45° from your body.',
+           'Pause one second on the floor, then press straight up. Stop just before the dumbbells touch.'],
+    mistake:'Elbows flared straight out to the sides. Keep them at about 45° from your body to protect your shoulders.' },
+  shoulderPress: { name:'Seated shoulder press', emoji:'🏋️', group:'Shoulders', load:'pair',
+    steps:['Sit on a chair with a back rest, dumbbells at shoulder height, palms facing forward.',
+           'Brace your stomach and press up until your arms are almost straight over your head.',
+           'Lower under control to ear level, then press again.'],
+    mistake:'Leaning back to push more weight. If your lower back arches, the weight is too heavy; take off a plate. 9–12 kg is plenty here for months.' },
+  pushup: { name:'Backpack push-ups', emoji:'💪', group:'Chest', load:'backpack',
+    steps:['Put the plates in a backpack with the straps tight, so it sits high on your back.',
+           'Hands a little wider than your shoulders, body in one straight line from head to heels.',
+           'Lower until your chest is a fist from the floor, then push the floor away.'],
+    mistake:'Hips sagging toward the floor. Squeeze your bum and stomach the whole set; stop the set when the line breaks.' },
+  lateral: { name:'Lateral raises', emoji:'🏋️', group:'Shoulders', load:'pair',
+    steps:['Stand tall, dumbbells at your sides, a soft bend in the elbows.',
+           'Raise your arms out to the sides up to shoulder height, leading with your elbows.',
+           'Lower slowly over 2–3 seconds.'],
+    mistake:'Swinging the weight up with your body. 6 kg done slowly builds more shoulder than 9 kg swung.' },
+  ohExt: { name:'Overhead triceps extension', emoji:'💪', group:'Triceps', load:'single',
+    steps:['Hold one dumbbell with both hands under the top plates, arms straight above your head.',
+           'Keep your elbows pointing forward and lower the dumbbell behind your head until you feel a stretch.',
+           'Straighten your arms back up, moving only at the elbows.'],
+    mistake:'Elbows flaring out wide. Keep them close to your head.' },
+  chairDip: { name:'Chair dips', emoji:'💪', group:'Triceps', load:'body',
+    steps:['Put a strong chair against a wall. Hands on the front edge, fingers forward, legs out in front.',
+           'Bend your elbows straight back until they reach about 90°.',
+           'Push back up until your arms are straight.'],
+    mistake:'Going too deep. Your shoulders roll forward and get hurt. Stop at 90°. Bend your knees to make it easier.' },
+  row: { name:'One-arm dumbbell row', emoji:'🔙', group:'Back', load:'single', perSide:true,
+    steps:['One knee and hand on a bed or chair, back flat like a table, dumbbell hanging straight down.',
+           'Pull the dumbbell toward your hip, elbow close to your body, and squeeze your shoulder blade.',
+           'Lower to a full stretch. Finish all reps, then switch arms.'],
+    mistake:'Twisting your body to lift the weight. Keep your chest facing the floor; pull with your back, not your arm.' },
+  deadlift: { name:'Dumbbell deadlift', emoji:'🔙', group:'Back', load:'pair',
+    steps:['Feet hip-width apart, a dumbbell at each side, chest up, back flat.',
+           'Push your hips back and bend your knees to lower the dumbbells to mid-shin.',
+           'Push the floor away and stand tall, squeezing your bum at the top.'],
+    mistake:'Rounding your back. If your back bends like a banana, the weight is too heavy or you are going too low.' },
+  pullover: { name:'Dumbbell pullover', emoji:'🔙', group:'Back', load:'single',
+    steps:['Lie on the floor, knees bent. Hold one dumbbell with both hands above your chest.',
+           'With a small fixed bend in your elbows, lower it behind your head until you feel a stretch under your arms.',
+           'Pull it back over your chest.'],
+    mistake:'Bending your elbows more and more. That turns it into a triceps exercise; keep the bend fixed.' },
+  curl: { name:'Biceps curls', emoji:'💪', group:'Biceps', load:'pair',
+    steps:['Stand tall, palms facing forward, elbows pinned to your sides.',
+           'Curl the dumbbells up and squeeze at the top.',
+           'Lower slowly over 2–3 seconds to straight arms.'],
+    mistake:'Swinging your body to get the weight up. If you have to swing, take off a plate.' },
+  hammer: { name:'Hammer curls', emoji:'💪', group:'Biceps', load:'pair',
+    steps:['Stand tall, palms facing each other, elbows at your sides.',
+           'Curl both dumbbells up, thumbs leading.',
+           'Lower slowly to straight arms.'],
+    mistake:'Elbows drifting forward. Keep them still by your sides.' },
+  plank: { name:'Plank', emoji:'🧱', group:'Core', load:'body',
+    steps:['Forearms on the floor, elbows under your shoulders.',
+           'Body in one straight line, squeeze your bum and stomach.',
+           'Breathe slowly and hold for the time.'],
+    mistake:'Hips too high or sagging. Ask someone to check, or film yourself once.' },
+  goblet: { name:'Goblet squat', emoji:'🦵', group:'Legs', load:'single',
+    steps:['Hold one dumbbell upright against your chest with both hands. Feet a little wider than your hips.',
+           'Sit down between your heels, chest up, until your thighs are at least level with your knees.',
+           'Drive up through your whole foot.'],
+    mistake:'Knees falling inward or heels lifting. Push your knees out over your toes and keep your heels down.' },
+  lunge: { name:'Reverse lunges', emoji:'🦵', group:'Legs', load:'pair', perSide:true,
+    steps:['Stand with a dumbbell at each side.',
+           'Take a big step back and lower your back knee toward the floor.',
+           'Push through your front heel to stand back up. Do all reps on one leg, then the other.'],
+    mistake:'Steps that are too short, so the front heel lifts. Step back far enough that your front shin stays almost upright.' },
+  rdl: { name:'Romanian deadlift', emoji:'🦵', group:'Hamstrings', load:'pair',
+    steps:['Stand with dumbbells in front of your thighs, knees slightly bent and kept that way.',
+           'Push your hips back so the dumbbells slide down your legs to just below your knees.',
+           'When you feel a strong stretch behind your thighs, stand up by pushing your hips forward.'],
+    mistake:'Turning it into a squat. Your knees barely move; the hips do the work.' },
+  calf: { name:'Standing calf raises', emoji:'🦵', group:'Calves', load:'pair',
+    steps:['Stand with the balls of your feet on a step, dumbbells at your sides. Hold a wall with one hand if needed.',
+           'Rise as high as you can onto your toes and hold one second.',
+           'Lower slowly until your heels drop below the step.'],
+    mistake:'Bouncing quickly. Slow reps with a pause at the top grow calves; bouncing does not.' },
+  legRaise: { name:'Leg raises + plank', emoji:'🧱', group:'Core', load:'body',
+    steps:['Lie on your back, hands under your hips.',
+           'Raise straight legs to point at the ceiling, then lower slowly without touching the floor. Do 15.',
+           'Roll over straight into a 45-second plank. That is one round.'],
+    mistake:'Lower back lifting off the floor. Press it down; bend your knees a little if you have to.' },
+  dbSquat: { name:'Dumbbell squat', emoji:'🦵', group:'Legs', load:'pair',
+    steps:['Stand with a dumbbell at each side, feet shoulder-width.',
+           'Sit down and back until your thighs are level with your knees, chest up.',
+           'Drive up through your whole foot.'],
+    mistake:'Knees caving in on the way up. Push them out.' },
+  warmup: { name:'Warm-up (5 minutes)', emoji:'🔥', group:'Before you start', load:'body',
+    steps:['1 minute of marching or skipping on the spot, then 10 arm circles each way.',
+           '10 bodyweight squats and 10 slow push-ups (knees down is fine).',
+           'Do your first exercise once with half the weight for 10 easy reps.'],
+    mistake:'Skipping it. Cold joints are how home lifters get hurt; five minutes is enough.' },
+};
+
+// kg = starting weight per dumbbell (pair), per dumbbell (single), or in the bag (backpack)
+const PLAN = {
+  1: { key:'d1', label:'Day 1', title:'Chest + Shoulders + Triceps', emoji:'💪', items:[
+    { ex:'floorPress', sets:4, reps:'8–12', kg:12, rest:90 },
+    { ex:'shoulderPress', sets:4, reps:'8–12', kg:9, rest:90 },
+    { ex:'pushup', sets:3, reps:'12–15', kg:6, rest:60 },
+    { ex:'lateral', sets:4, reps:'12–15', kg:6, rest:60 },
+    { ex:'ohExt', sets:3, reps:'10–12', kg:9, rest:60 },
+    { ex:'chairDip', sets:3, reps:'12–15', rest:60 },
+  ]},
+  2: { key:'d2', label:'Day 2', title:'Back + Biceps', emoji:'🔙', items:[
+    { ex:'row', sets:4, reps:'8–12 each arm', kg:15, rest:90 },
+    { ex:'deadlift', sets:4, reps:'8–10', kg:15, rest:120 },
+    { ex:'pullover', sets:3, reps:'10–12', kg:9, rest:60 },
+    { ex:'curl', sets:4, reps:'8–12', kg:9, rest:60 },
+    { ex:'hammer', sets:3, reps:'10–12', kg:9, rest:60 },
+    { ex:'plank', sets:3, reps:'45–60 s', rest:45 },
+  ]},
+  4: { key:'d3', label:'Day 3', title:'Legs', emoji:'🦵', items:[
+    { ex:'goblet', sets:4, reps:'10–12', kg:15, rest:90 },
+    { ex:'lunge', sets:4, reps:'10 each leg', kg:12, rest:90 },
+    { ex:'rdl', sets:4, reps:'10–12', kg:12, rest:90 },
+    { ex:'calf', sets:4, reps:'15–20', kg:15, rest:45 },
+    { ex:'legRaise', sets:3, reps:'15 + 45 s plank', rest:45 },
+  ]},
+  5: { key:'d4', label:'Day 4', title:'Full Body + Arms', emoji:'⚡', items:[
+    { ex:'floorPress', sets:3, reps:'10', kg:12, rest:90 },
+    { ex:'shoulderPress', sets:3, reps:'10', kg:9, rest:90 },
+    { ex:'row', sets:3, reps:'10 each arm', kg:15, rest:90 },
+    { ex:'dbSquat', sets:3, reps:'12', kg:12, rest:90 },
+    { ex:'curl', sets:3, reps:'12', kg:9, rest:0, superset:'A1' },
+    { ex:'ohExt', sets:3, reps:'12', kg:9, rest:75, superset:'A2' },
+    { ex:'plank', sets:3, reps:'60 s', rest:45 },
+  ]},
+};
+const DAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const TRAIN_DAYS = [1,2,4,5];
+
+const MEALS = [
+  { id:'breakfast', icon:'🌅', title:'Breakfast', protein:34,
+    main:'3 eggs + 2 slices of bread + 1 banana + a big cup of milk (or uji made with milk)',
+    tip:'Fry the eggs in a little oil, or boil them. Add a spoon of groundnut paste to the bread for easy calories.' },
+  { id:'lunch', icon:'🍛', title:'Lunch', protein:32,
+    main:'2 servings of ugali or rice + beef, beans, ndengu or omena + sukuma or cabbage',
+    tip:'Beef or omena on at least one meal a day. Beans and ndengu: take 2 full cups to get enough protein.' },
+  { id:'post', icon:'⚡', title:'After training (within 1 hour)', protein:26,
+    main:'2 eggs + bread + milk, OR a handful of groundnuts + banana + milk',
+    tip:'On rest days, have this as a 4 pm snack anyway. Growth happens on rest days too.' },
+  { id:'supper', icon:'🌙', title:'Supper', protein:32,
+    main:'Same as lunch: ugali or rice + beef, beans, ndengu or omena + greens',
+    tip:'Add half an avocado if the scale is not moving.' },
+];
+const WATER_GLASSES = 10; // 2.5 L
+
+const QUOTES = [
+  'Muscle grows when you sleep, not when you train.',
+  'Add one plate when the top reps feel easy. That is the whole secret.',
+  'Eat like it is part of the program. Because it is.',
+  'Slow on the way down. That is where the muscle is built.',
+  'Small weights, perfect reps, every week. Nobody can stop that.',
+  'You do not need a gym. You need a plan and the next set.',
+  'Consistency beats intensity. Show up Monday.',
+  'Uji, mayai na usingizi: the real supplements.',
+  'Missed a day? Do the next one. Never miss twice.',
+  'The scale tells you about food. The plates tell you about training.',
+  'Strong is built in reps nobody sees.',
+  'Rest 90 seconds, not 5 minutes on the phone.',
+  'Train hard, eat enough, sleep 8 hours. Repeat for 12 weeks.',
+  'Every set you tick is a promise kept to yourself.',
+];
+
+/* ---------------- Storage ---------------- */
+const KEY = 'karlion-fitness-v1';
+const defaults = () => ({ startWeight:62, goal:70, startDate: isoDate(mondayOf(new Date())),
+  weights:{}, log:{}, weighins:{}, meals:{}, timer:null });
+let S;
+try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); }
+catch { S = defaults(); }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+
+/* ---------------- Helpers ---------------- */
+function isoDate(d){ const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); }
+function parseDate(s){ const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+function mondayOf(d){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const dow = (x.getDay()+6)%7; x.setDate(x.getDate()-dow); return x; }
+function addDays(d,n){ const x = new Date(d); x.setDate(x.getDate()+n); return x; }
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = new Date();
+const TODAY = isoDate(today);
+let viewDow = today.getDay();
+
+function plates(kg){ return Math.round(kg / PLATE_KG); }
+function split(n){ return [Math.ceil(n/2), Math.floor(n/2)]; }
+function weightOf(item){ return S.weights[item.ex] ?? item.kg; }
+function plateIcons(n, small){
+  const [l, r] = split(n);
+  const p = c => Array.from({length:c}, () => `<span class="plate ${small?'sm':''}"></span>`).join('<span class="w-[2px]"></span>');
+  return `<span class="inline-flex items-center gap-[2px]">${p(l)}<span class="bar mx-1"></span>${p(r)}</span>`;
+}
+function loadText(item, kg){
+  const def = EX[item.ex]; const n = plates(kg); const [l, r] = split(n);
+  const side = l === r ? `${l} per side` : `${l} on one side, ${r} on the other`;
+  if (def.load === 'pair') return `${n} plates per dumbbell (${side}) · ${n*2} of ${TOTAL_PLATES} plates`;
+  if (def.load === 'single') return `${n} plates on one dumbbell (${side})`;
+  if (def.load === 'backpack') return `${n} plates in your backpack`;
+  return 'Bodyweight';
+}
+function dayLog(date){ return S.log[date] || (S.log[date] = { sets:{}, done:false }); }
+
+/* ---------------- Header ---------------- */
+function renderHeader(){
+  $('#today-label').textContent = `${DAY_NAMES[today.getDay()]}, ${today.toLocaleDateString('en-KE',{day:'numeric', month:'long'})}`;
+  const dayOfYear = Math.floor((today - new Date(today.getFullYear(),0,0)) / 864e5);
+  $('#quote').textContent = `“${QUOTES[dayOfYear % QUOTES.length]}”`;
+  $('#streak-num').textContent = streak();
+}
+
+/* ---------------- Today ---------------- */
+function renderDayPicker(){
+  const isRestToday = !TRAIN_DAYS.includes(today.getDay());
+  const chips = TRAIN_DAYS.map(d => {
+    const active = viewDow === d;
+    const isToday = today.getDay() === d;
+    return `<button data-dow="${d}" class="shrink-0 rounded-2xl px-4 h-12 border font-semibold ${active ? 'bg-go text-ink border-go' : 'bg-panel border-line text-fog'}">${DAY_NAMES[d].slice(0,3)}${isToday?' · today':''}</button>`;
+  });
+  if (isRestToday) chips.unshift(`<button data-dow="${today.getDay()}" class="shrink-0 rounded-2xl px-4 h-12 border font-semibold ${viewDow===today.getDay() ? 'bg-volt text-ink border-volt' : 'bg-panel border-line'}">Today</button>`);
+  $('#day-picker').innerHTML = chips.join('');
+  $('#day-picker').querySelectorAll('button').forEach(b => b.onclick = () => { viewDow = +b.dataset.dow; renderToday(); });
+}
+
+function renderToday(){
+  renderDayPicker();
+  const plan = PLAN[viewDow];
+  const body = $('#today-body');
+  if (!plan){
+    const next = TRAIN_DAYS.find(d => d > today.getDay()) ?? TRAIN_DAYS[0];
+    const ml = S.meals[TODAY] || {};
+    const eaten = MEALS.filter(m => ml[m.id]).length;
+    body.innerHTML = `
+      <div class="rounded-3xl bg-panel border border-line p-6 text-center">
+        <p class="text-6xl">😴</p>
+        <h2 class="display text-4xl font-extrabold mt-3">Rest day: <span class="text-volt">eat & sleep</span></h2>
+        <p class="mt-3 text-fog/90">Today your muscles repair and grow. Eat all four meals, drink your water and get 7–8 hours of sleep.</p>
+        <p class="mt-3 text-mute">Next session: <b class="text-fog">${DAY_NAMES[next]}, ${PLAN[next].title}</b></p>
+        <div class="grid grid-cols-2 gap-3 mt-5">
+          <div class="rounded-2xl bg-raise p-4"><p class="display text-3xl font-extrabold text-go">${eaten}/4</p><p class="text-mute text-sm">meals ticked</p></div>
+          <div class="rounded-2xl bg-raise p-4"><p class="display text-3xl font-extrabold text-go">${((ml.water||0)*0.25).toFixed(1)} L</p><p class="text-mute text-sm">water</p></div>
+        </div>
+        <button data-goto="food" class="mt-5 w-full rounded-2xl bg-go text-ink h-14 font-semibold">Open today's meals</button>
+        <p class="mt-4 text-mute text-sm">Missed a session this week? Tap its day above and do it today.</p>
+      </div>`;
+    body.querySelector('[data-goto]').onclick = () => go('food');
+    return;
+  }
+
+  // Which date does this view log to? Today if it's today's plan, otherwise today too (catch-up session).
+  const log = dayLog(TODAY);
+  const items = [{ ex:'warmup', sets:1, reps:'5 min', rest:0, warm:true }, ...plan.items];
+  const keyOf = (it, i) => `${plan.key}:${i}:${it.ex}`;
+  const doneEx = items.filter((it,i) => !it.warm && (log.sets[keyOf(it,i)]||[]).filter(Boolean).length >= it.sets).length;
+  const total = plan.items.length;
+  const pct = Math.round(doneEx/total*100);
+  const running = S.timer && S.timer.date === TODAY;
+
+  body.innerHTML = `
+    <div class="rounded-3xl bg-panel border border-line p-5">
+      <p class="text-mute text-sm">${plan.label} · ${DAY_NAMES[viewDow]}${viewDow!==today.getDay()?' (catch-up)':''}</p>
+      <h2 class="display text-4xl font-extrabold leading-tight">${plan.emoji} ${plan.title}</h2>
+      <div class="mt-4 flex items-center justify-between text-sm"><span class="font-semibold">${doneEx}/${total} exercises done</span><span class="text-mute">${pct}%</span></div>
+      <div class="mt-2 h-3 rounded-full bg-raise overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${doneEx}"><div class="h-full bg-go rounded-full transition-all" style="width:${pct}%"></div></div>
+      ${log.done ? `<p class="mt-4 rounded-2xl bg-go/15 text-go font-semibold p-3 text-center">✅ Workout logged today. Now go eat.</p>` :
+        running ? `<p class="mt-4 text-mute text-sm text-center">Timer running. Finish with the yellow bar below.</p>` :
+        `<button id="start-btn" class="mt-4 w-full rounded-2xl bg-volt text-ink h-16 display text-2xl font-extrabold">START WORKOUT · 45 MIN</button>`}
+    </div>
+    <div class="mt-4 space-y-3">${items.map((it,i) => card(it, i, keyOf(it,i), log)).join('')}</div>
+    <div class="mt-4 rounded-3xl bg-raise border border-line p-5">
+      <h3 class="display text-xl font-extrabold">How to get bigger with 18 kg max</h3>
+      <ol class="mt-2 space-y-2 list-decimal pl-5">
+        <li><b>Double progression.</b> Stay at a weight until you hit the top of the rep range on every set (e.g. 12, 12, 12, 12). Next session add one plate with the <b>+</b> button and drop back to the bottom of the range.</li>
+        <li><b>Slow down.</b> Take 3 seconds to lower each rep. It makes light weight hard.</li>
+        <li><b>Stop 1–2 reps before failure</b> on most sets; go to failure only on the last set of curls, raises and push-ups.</li>
+        <li><b>When 18 kg gets easy</b> on squats and lunges, switch to Bulgarian split squats (back foot on a chair). One leg at a time doubles the load.</li>
+      </ol>
+    </div>`;
+
+  const sb = $('#start-btn');
+  if (sb) sb.onclick = startTimer;
+  body.querySelectorAll('[data-set]').forEach(b => b.onclick = () => toggleSet(b.dataset.set, +b.dataset.n, +b.dataset.of));
+  body.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => openRest(+b.dataset.rest, b.dataset.next));
+  body.querySelectorAll('[data-form]').forEach(b => b.onclick = () => openForm(b.dataset.form));
+  body.querySelectorAll('[data-kg]').forEach(b => b.onclick = () => changeKg(b.dataset.ex, +b.dataset.kg, +b.dataset.def));
+}
+
+function card(it, i, key, log){
+  const def = EX[it.ex];
+  const ticks = log.sets[key] || [];
+  const done = ticks.filter(Boolean).length >= it.sets;
+  const hasKg = it.kg != null;
+  const kg = hasKg ? weightOf(it) : null;
+  const n = hasKg ? plates(kg) : 0;
+  const odd = hasKg && n % 2 === 1 && def.load !== 'backpack';
+  const nextName = (() => { const nx = PLAN[viewDow].items[i]; return nx ? EX[nx.ex].name : ''; })(); // items offset by warmup
+  const superTag = it.superset ? `<span class="rounded-lg bg-volt/15 text-volt text-xs font-semibold px-2 py-1 ml-2">Superset ${it.superset}</span>` : '';
+  const kgLabel = def.load === 'pair' ? 'per hand' : def.load === 'single' ? (it.ex==='ohExt'||it.ex==='pullover'||it.ex==='goblet' ? 'one dumbbell, both hands' : 'one dumbbell') : 'in the bag';
+  return `
+  <article class="rounded-3xl border p-4 ${done ? 'bg-go/10 border-go/50' : 'bg-panel border-line'}">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-mute text-xs font-semibold">${esc(def.group)}${superTag}</p>
+        <h3 class="display text-2xl font-extrabold leading-tight mt-0.5">${def.emoji} ${esc(def.name)}</h3>
+        <p class="mt-1 text-lg"><b>${it.sets} × ${esc(it.reps)}</b>${hasKg ? ` · <span class="text-volt font-semibold">${kg} kg</span> <span class="text-mute text-sm">${kgLabel}</span>` : ''}</p>
+      </div>
+      <button data-form="${it.ex}" class="shrink-0 rounded-xl bg-raise border border-line h-11 px-3 text-sm font-semibold">How to?</button>
+    </div>
+    ${hasKg ? `
+    <div class="mt-3 rounded-2xl bg-raise p-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">${plateIcons(n, true)}<p class="text-sm mt-1">${loadText(it, kg)}</p></div>
+        <div class="flex shrink-0 gap-1">
+          <button aria-label="One plate less" data-kg="-3" data-ex="${it.ex}" data-def="${it.kg}" class="w-11 h-11 rounded-xl bg-panel border border-line text-xl font-semibold">−</button>
+          <button aria-label="One plate more" data-kg="3" data-ex="${it.ex}" data-def="${it.kg}" class="w-11 h-11 rounded-xl bg-panel border border-line text-xl font-semibold">+</button>
+        </div>
+      </div>
+      ${odd ? `<p class="text-xs text-mute mt-2">Odd number of plates: tighten the collars well and keep the heavier side on the outside of your hand.</p>` : ''}
+    </div>` : ''}
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      ${Array.from({length: it.sets}, (_,s) => `<button class="setbox" aria-label="Set ${s+1}" aria-pressed="${!!ticks[s]}" data-set="${key}" data-n="${s}" data-of="${it.sets}">${ticks[s] ? '✓' : s+1}</button>`).join('')}
+      ${it.rest ? `<button data-rest="${it.rest}" data-next="${esc(def.name)}" class="ml-auto rounded-xl bg-raise border border-line h-12 px-4 font-semibold">⏱ Rest ${it.rest}s</button>` : ''}
+    </div>
+  </article>`;
+}
+
+function toggleSet(key, n, of){
+  const log = dayLog(TODAY);
+  const arr = log.sets[key] || (log.sets[key] = Array(of).fill(false));
+  arr[n] = !arr[n];
+  const plan = PLAN[viewDow];
+  const allDone = plan.items.every((it,i) => (log.sets[`${plan.key}:${i+1}:${it.ex}`]||[]).filter(Boolean).length >= it.sets);
+  if (allDone && !log.done){ log.done = true; log.plan = plan.key; stopTimer(false); }
+  save(); renderToday(); renderHeader();
+  if (arr[n] && navigator.vibrate) navigator.vibrate(30);
+}
+function changeKg(ex, delta, def){
+  const cur = S.weights[ex] ?? def;
+  const next = Math.min(18, Math.max(3, cur + delta));
+  S.weights[ex] = next; save(); renderToday();
+}
+
+/* ---------------- Workout timer ---------------- */
+let tick;
+function startTimer(){ S.timer = { date:TODAY, end: Date.now() + 45*60*1000 }; save(); runTimer(); renderToday(); }
+function stopTimer(markDone = true){
+  if (markDone){ const log = dayLog(TODAY); if (Object.values(log.sets).some(a => a.some(Boolean))) { log.done = true; log.plan = PLAN[viewDow]?.key; } }
+  S.timer = null; save(); clearInterval(tick); $('#timer-bar').classList.add('hidden'); renderToday(); renderHeader(); renderProgress();
+}
+function runTimer(){
+  clearInterval(tick);
+  if (!S.timer || S.timer.date !== TODAY){ $('#timer-bar').classList.add('hidden'); return; }
+  $('#timer-bar').classList.remove('hidden');
+  const upd = () => {
+    const left = Math.max(0, S.timer.end - Date.now());
+    const m = Math.floor(left/60000), s = Math.floor(left/1000)%60;
+    $('#timer-left').textContent = left ? `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : "time's up";
+    if (!left){ clearInterval(tick); beep(3); }
+  };
+  upd(); tick = setInterval(upd, 1000);
+}
+$('#timer-stop').onclick = () => stopTimer(true);
+
+/* ---------------- Rest timer ---------------- */
+let restInt, restEnd, restTotal;
+function openRest(sec, name){
+  restTotal = sec; restEnd = Date.now() + sec*1000;
+  $('#rest-next').textContent = name ? `Next set: ${name}` : '';
+  $('#rest-dlg').showModal(); updRest();
+  clearInterval(restInt); restInt = setInterval(updRest, 250);
+}
+function updRest(){
+  const left = Math.max(0, restEnd - Date.now());
+  const sec = Math.ceil(left/1000);
+  $('#rest-left').textContent = sec;
+  $('#rest-ring').style.strokeDashoffset = 326.7 * (1 - left/(restTotal*1000));
+  if (!left){ clearInterval(restInt); beep(2); if (navigator.vibrate) navigator.vibrate([200,100,200]); $('#rest-left').textContent = 'GO'; }
+}
+$('#rest-add').onclick = () => { restEnd += 15000; restTotal += 15; clearInterval(restInt); restInt = setInterval(updRest, 250); updRest(); };
+$('#rest-skip').onclick = () => { clearInterval(restInt); $('#rest-dlg').close(); };
+
+let actx;
+function beep(times){
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    for (let i=0;i<times;i++){
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+      const t = actx.currentTime + i*0.35;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t+0.02); g.gain.exponentialRampToValueAtTime(0.0001, t+0.25);
+      o.start(t); o.stop(t+0.3);
+    }
+  } catch {}
+}
+
+/* ---------------- Form guide ---------------- */
+function openForm(id){
+  const d = EX[id];
+  $('#form-group').textContent = d.group;
+  $('#form-title').textContent = `${d.emoji} ${d.name}`;
+  $('#form-steps').innerHTML = d.steps.map((s,i) => `<li class="flex gap-3"><span class="display shrink-0 w-9 h-9 rounded-full bg-go text-ink grid place-items-center text-xl font-extrabold">${i+1}</span><span class="pt-1">${esc(s)}</span></li>`).join('');
+  $('#form-mistake').textContent = d.mistake;
+  $('#form-dlg').showModal();
+}
+$('#form-close').onclick = () => $('#form-dlg').close();
+
+/* ---------------- Plate calculator ---------------- */
+function renderPlates(){
+  const kg = +$('#pc-range').value; const n = plates(kg); const [l, r] = split(n);
+  $('#pc-kg').textContent = kg;
+  const big = c => Array.from({length:c}, () => `<span class="inline-block w-[18px] h-20 rounded-md bg-volt shadow-[inset_-3px_0_0_rgba(0,0,0,.25)]"></span>`).join('<span class="w-1"></span>');
+  $('#pc-visual').innerHTML = `
+    <span class="inline-block w-3 h-10 rounded bg-mute"></span>
+    <span class="flex items-center">${big(l)}</span>
+    <span class="inline-block h-4 w-24 rounded-full bg-mute mx-1"></span>
+    <span class="flex items-center">${big(r)}</span>
+    <span class="inline-block w-3 h-10 rounded bg-mute"></span>`;
+  const side = l === r ? `${l} per side` : `${l} on one side, ${r} on the other`;
+  $('#pc-text').textContent = `Load ${n} plates per dumbbell (${side}).`;
+  $('#pc-note').textContent = `A pair at ${kg} kg uses ${n*2} of your ${TOTAL_PLATES} plates${n*2 === TOTAL_PLATES ? ', which is all of them' : `, leaving ${TOTAL_PLATES - n*2}`}.` +
+    (l !== r ? ' Odd count: tighten the collars and keep the heavier side on the outside.' : '');
+  $('#pc-table').innerHTML = [6,9,12,15,18].map(k => {
+    const p = plates(k);
+    return `<button data-k="${k}" class="w-full flex items-center justify-between py-3 text-left ${k===kg?'text-volt':''}"><span class="display text-2xl font-extrabold w-16">${k} kg</span><span class="flex-1">${plateIcons(p, true)}</span><span class="text-mute text-sm">${p} per dumbbell</span></button>`;
+  }).join('');
+  $('#pc-table').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { $('#pc-range').value = b.dataset.k; renderPlates(); });
+}
+$('#pc-range').oninput = renderPlates;
+
+/* ---------------- Progress ---------------- */
+function streak(){
+  let count = 0; const start = parseDate(S.startDate);
+  for (let d = new Date(today.getFullYear(), today.getMonth(), today.getDate()), k = 0; d >= start && k < 500; d = addDays(d,-1), k++){
+    if (!TRAIN_DAYS.includes(d.getDay())) continue;
+    const iso = isoDate(d);
+    if (S.log[iso]?.done) count++;
+    else if (iso === TODAY) continue;
+    else break;
+  }
+  return count;
+}
+function stats(){
+  let workouts = 0, sets = 0;
+  for (const [, l] of Object.entries(S.log)){ if (l.done) workouts++; for (const a of Object.values(l.sets)) sets += a.filter(Boolean).length; }
+  return { workouts, sets };
+}
+function weighEntries(){
+  const e = Object.entries(S.weighins).map(([d,kg]) => ({ d, kg:+kg })).sort((a,b) => a.d.localeCompare(b.d));
+  return e;
+}
+function renderProgress(){
+  const st = stats();
+  $('#stats').innerHTML = [
+    [st.workouts, 'workouts'], [st.sets, 'sets done'], [streak(), 'streak']
+  ].map(([v,l]) => `<div class="rounded-2xl bg-panel border border-line p-4"><p class="display text-4xl font-extrabold text-go leading-none">${v}</p><p class="text-mute text-sm mt-1">${l}</p></div>`).join('');
+  $('#goal-kg').textContent = S.goal;
+  $('#set-start').value = S.startWeight; $('#set-goal').value = S.goal;
+
+  const entries = weighEntries();
+  const isMon = today.getDay() === 1;
+  const thisWeek = isoDate(mondayOf(today));
+  const hasThisWeek = entries.some(e => isoDate(mondayOf(parseDate(e.d))) === thisWeek);
+  $('#weigh-hint').textContent = hasThisWeek ? 'This week is logged. Next weigh-in: Monday morning.' :
+    isMon ? 'It is Monday: weigh yourself after the toilet, before breakfast.' : 'Weigh in on Mondays, after the toilet and before breakfast, for fair numbers.';
+
+  $('#weigh-list').innerHTML = entries.slice().reverse().slice(0,8).map((e,i,arr) => {
+    const prev = arr[i+1]; const diff = prev ? (e.kg - prev.kg) : null;
+    return `<div class="flex items-center justify-between py-2"><span class="text-mute">${parseDate(e.d).toLocaleDateString('en-KE',{day:'numeric',month:'short'})}</span><span class="font-semibold">${e.kg.toFixed(1)} kg ${diff==null?'':`<span class="text-sm ${diff>=0?'text-go':'text-warn'}">${diff>=0?'+':''}${diff.toFixed(1)}</span>`}</span></div>`;
+  }).join('') || '<p class="text-mute py-2">No weigh-ins yet.</p>';
+
+  drawChart(entries);
+  verdict(entries);
+}
+function drawChart(entries){
+  const W = 340, H = 200, P = { l:34, r:10, t:12, b:26 };
+  const start = parseDate(S.startDate);
+  const weeks = 12;
+  const pts = [{ w:0, kg:S.startWeight }, ...entries.map(e => ({ w:(parseDate(e.d) - start)/ (7*864e5), kg:e.kg }))].filter(p => p.w >= 0 && p.w <= weeks + 0.5);
+  const minKg = Math.floor(Math.min(S.startWeight, ...pts.map(p=>p.kg)) - 1);
+  const maxKg = Math.ceil(Math.max(S.goal, ...pts.map(p=>p.kg)) + 1);
+  const x = w => P.l + (w/weeks) * (W - P.l - P.r);
+  const y = kg => P.t + (1 - (kg - minKg)/(maxKg - minKg)) * (H - P.t - P.b);
+  const lane = `M${x(0)},${y(S.startWeight)} L${x(weeks)},${y(S.startWeight + 0.5*weeks)} L${x(weeks)},${y(S.startWeight + 0.25*weeks)} Z`;
+  const grid = []; for (let k = Math.ceil(minKg/2)*2; k <= maxKg; k += 2) grid.push(`<line x1="${P.l}" x2="${W-P.r}" y1="${y(k)}" y2="${y(k)}" stroke="#26332c"/><text x="${P.l-6}" y="${y(k)+4}" fill="#8fa398" font-size="10" text-anchor="end">${k}</text>`);
+  const xt = [0,4,8,12].map(w => `<text x="${x(w)}" y="${H-8}" fill="#8fa398" font-size="10" text-anchor="middle">wk ${w}</text>`).join('');
+  const path = pts.map((p,i) => `${i?'L':'M'}${x(p.w).toFixed(1)},${y(p.kg).toFixed(1)}`).join(' ');
+  const dots = pts.map(p => `<circle cx="${x(p.w)}" cy="${y(p.kg)}" r="4" fill="#2fd27a"/>`).join('');
+  const last = pts[pts.length-1];
+  $('#chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Weight over 12 weeks, latest ${last.kg} kg, goal ${S.goal} kg">
+    ${grid.join('')}
+    <path d="${lane}" fill="rgba(244,196,48,.14)"/>
+    <line x1="${P.l}" x2="${W-P.r}" y1="${y(S.goal)}" y2="${y(S.goal)}" stroke="#f4c430" stroke-dasharray="4 4"/>
+    <text x="${W-P.r}" y="${y(S.goal)-5}" fill="#f4c430" font-size="10" text-anchor="end">goal ${S.goal} kg</text>
+    <path d="${path}" fill="none" stroke="#2fd27a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}${xt}
+    <text x="${x(last.w)}" y="${y(last.kg)-10}" fill="#e8f0eb" font-size="11" font-weight="600" text-anchor="middle">${last.kg.toFixed(1)}</text>
+  </svg>`;
+}
+function verdict(entries){
+  const el = $('#verdict');
+  const toGo = (S.goal - S.startWeight);
+  const weeksMin = Math.ceil(toGo / 0.5), weeksMax = Math.ceil(toGo / 0.25);
+  const base = `Going from ${S.startWeight} to ${S.goal} kg leanly takes about ${weeksMin}–${weeksMax} weeks. In 12 weeks, ${(S.startWeight+3).toFixed(0)}–${(S.startWeight+6).toFixed(0)} kg is a great result; the rest comes after.`;
+  if (entries.length < 2){ el.textContent = base + ' Log two Mondays and I will tell you if you are on track.'; return; }
+  const a = entries[entries.length-1], b = entries[Math.max(0, entries.length-3)];
+  const wks = Math.max(1, (parseDate(a.d) - parseDate(b.d)) / (7*864e5));
+  const rate = (a.kg - b.kg) / wks;
+  let msg;
+  if (rate < 0.15) msg = `You are gaining ${rate.toFixed(2)} kg a week, which is too slow. Add one extra item from the list on the Food tab every day.`;
+  else if (rate > 0.6) msg = `You are gaining ${rate.toFixed(2)} kg a week, which is a bit fast and some of it will be fat. Drop one serving of ugali or rice a day.`;
+  else msg = `You are gaining ${rate.toFixed(2)} kg a week. That is right in the lean-gain lane; keep everything the same.`;
+  el.textContent = msg + ' ' + base;
+}
+$('#weigh-form').onsubmit = e => {
+  e.preventDefault();
+  const v = parseFloat($('#weigh-input').value);
+  if (!(v > 30 && v < 150)) return;
+  // one entry per week: replace any entry from this week
+  const wk = isoDate(mondayOf(today));
+  for (const d of Object.keys(S.weighins)) if (isoDate(mondayOf(parseDate(d))) === wk) delete S.weighins[d];
+  S.weighins[TODAY] = v; save(); $('#weigh-input').value = ''; renderProgress();
+};
+$('#set-start').onchange = e => { const v = parseFloat(e.target.value); if (v > 30) { S.startWeight = v; save(); renderProgress(); } };
+$('#set-goal').onchange = e => { const v = parseFloat(e.target.value); if (v > 30) { S.goal = v; save(); renderProgress(); } };
+let resetArmed = false;
+$('#reset-btn').onclick = () => {
+  if (!resetArmed){ resetArmed = true; $('#reset-btn').textContent = 'Tap again to delete everything'; setTimeout(() => { resetArmed = false; $('#reset-btn').textContent = 'Clear all my data'; }, 4000); return; }
+  localStorage.removeItem(KEY); S = defaults(); save(); location.reload();
+};
+
+/* ---------------- Food ---------------- */
+function renderFood(){
+  const ml = S.meals[TODAY] || (S.meals[TODAY] = {});
+  const eaten = MEALS.filter(m => ml[m.id]);
+  const protein = eaten.reduce((s,m) => s + m.protein, 0);
+  $('#food-progress').innerHTML = `
+    <div class="rounded-3xl bg-panel border border-line p-5 flex items-center gap-4">
+      <div class="flex-1"><p class="text-mute text-sm">Protein today (about)</p><p class="display text-4xl font-extrabold leading-none mt-1"><span class="text-go">${protein}</span> <span class="text-fog/60 text-2xl">/ 120 g</span></p></div>
+      <div class="text-right"><p class="display text-4xl font-extrabold leading-none">${eaten.length}<span class="text-fog/60 text-2xl">/4</span></p><p class="text-mute text-sm">meals</p></div>
+    </div>`;
+  $('#meals').innerHTML = MEALS.map(m => `
+    <label class="flex gap-4 rounded-3xl border p-5 cursor-pointer ${ml[m.id] ? 'bg-go/10 border-go/50' : 'bg-panel border-line'}">
+      <input type="checkbox" data-meal="${m.id}" ${ml[m.id]?'checked':''} class="mt-1 w-7 h-7 accent-[#2fd27a] shrink-0">
+      <span class="min-w-0">
+        <span class="flex items-baseline justify-between gap-2"><span class="display text-2xl font-extrabold">${m.icon} ${m.title}</span><span class="text-mute text-sm shrink-0">≈${m.protein} g protein</span></span>
+        <span class="block mt-1">${esc(m.main)}</span>
+        <span class="block mt-2 text-mute text-sm">${esc(m.tip)}</span>
+      </span>
+    </label>`).join('');
+  $('#meals').querySelectorAll('[data-meal]').forEach(c => c.onchange = () => { ml[c.dataset.meal] = c.checked; save(); renderFood(); });
+
+  const w = ml.water || 0;
+  $('#water-l').textContent = (w*0.25).toFixed(2).replace(/0$/,'');
+  $('#water').innerHTML = Array.from({length:WATER_GLASSES}, (_,i) => `<button aria-label="Glass ${i+1}" aria-pressed="${i<w}" data-g="${i+1}" class="h-14 rounded-2xl border text-2xl ${i<w ? 'bg-go/20 border-go' : 'bg-raise border-line opacity-60'}">💧</button>`).join('');
+  $('#water').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const g = +b.dataset.g; ml.water = (ml.water === g) ? g-1 : g; save(); renderFood(); });
+
+  $('#sleep-card').innerHTML = `
+    <label class="flex items-center gap-4 cursor-pointer">
+      <input type="checkbox" id="sleep-ck" ${ml.sleep?'checked':''} class="w-7 h-7 accent-[#2fd27a] shrink-0">
+      <span><span class="display text-2xl font-extrabold">😴 Slept 7–8 hours last night</span><span class="block text-mute text-sm mt-1">Phone away 30 minutes before bed. Same bedtime every night, even on rest days.</span></span>
+    </label>`;
+  $('#sleep-ck').onchange = e => { ml.sleep = e.target.checked; save(); };
+}
+
+/* ---------------- Tabs ---------------- */
+function go(tab){
+  document.querySelectorAll('[data-view]').forEach(v => v.hidden = v.id !== `view-${tab}`);
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-current', t.dataset.tab === tab ? 'page' : 'false'));
+  if (tab === 'today') renderToday();
+  if (tab === 'plates') renderPlates();
+  if (tab === 'progress') renderProgress();
+  if (tab === 'food') renderFood();
+  window.scrollTo({ top:0 });
+  try { history.replaceState(null, '', '#' + tab); } catch {}
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => go(t.dataset.tab));
+
+/* ---------------- Boot ---------------- */
+renderHeader();
+runTimer();
+go(['today','plates','progress','food'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today');
+</script>
+</body>
+</html>
