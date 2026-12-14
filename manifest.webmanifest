@@ -1,0 +1,20 @@
+{
+  "name": "Karlion Fitness",
+  "short_name": "Karlion Fit",
+  "description": "Home dumbbell training log, plate calculator, progress and a Kenyan meal plan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1210",
+  "theme_color": "#0d1210",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Today's workout", "url": "/#today" },
+    { "name": "Food", "url": "/#food" }
+  ]
+}
