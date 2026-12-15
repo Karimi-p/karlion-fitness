@@ -378,12 +378,46 @@ const DAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','
 const TRAIN_DAYS = [1,2,4,5];
 const MUSCLES = ['Chest','Back','Legs','Shoulders','Hamstrings','Biceps','Triceps','Calves','Core'];
 
-const MEALS = [
-  { id:'breakfast', icon:'🌅', title:'Breakfast', p:35, k:670, main:'3 eggs + 2 slices of bread + 1 banana + a big cup of milk (or uji made with milk)', tip:'Add a spoon of groundnut paste to the bread for easy calories.' },
-  { id:'lunch', icon:'🍛', title:'Lunch', p:35, k:900, main:'2 servings of ugali or rice + beef, beans, ndengu or omena + sukuma or cabbage', tip:'Beef or omena at least once a day. Beans or ndengu: take 2 full cups to get enough protein.' },
-  { id:'post', icon:'⚡', title:'After training (within 1 hour)', p:26, k:460, main:'2 eggs + bread + milk, OR a handful of groundnuts + banana + milk', tip:'On rest days, have it as a 4 pm snack anyway. Growth happens on rest days too.' },
-  { id:'supper', icon:'🌙', title:'Supper', p:35, k:900, main:'Same as lunch: ugali or rice + beef, beans, ndengu or omena + greens', tip:'Add half an avocado if the scale is not moving.' },
-];
+/* Weekly meal timetable (from the nutrition sheet). Price KES, protein g, kcal per unit: estimates. */
+const FOODDB = {
+  egg:{n:'Egg (boiled)',u:'',c:20,p:6,k:75}, omena:{n:'Omena',u:'50 g',c:60,p:30,k:165}, beans:{n:'Beans',u:'cup cooked',c:18,p:15,k:230},
+  ndengu:{n:'Ndengu',u:'cup cooked',c:18,p:14,k:210}, ugali:{n:'Ugali',u:'plate',c:12,p:7,k:350}, rice:{n:'Rice',u:'cup cooked',c:12,p:4,k:205},
+  chapati:{n:'Chapati',u:'piece',c:25,p:5,k:300}, irish:{n:'Irish potato',u:'2 medium',c:20,p:4,k:230}, sweet:{n:'Sweet potato',u:'medium',c:20,p:2,k:130},
+  banana:{n:'Banana',u:'',c:10,p:1,k:105}, sukuma:{n:'Sukuma wiki',u:'serving',c:10,p:3,k:40}, cabbage:{n:'Cabbage',u:'serving',c:10,p:1.5,k:35},
+  spinach:{n:'Spinach / managu',u:'serving',c:15,p:3,k:35}, tomato:{n:'Tomato and onion',u:'serving',c:15,p:1,k:35}, oil:{n:'Cooking oil',u:'tbsp',c:6,p:0,k:120},
+  milk:{n:'Milk',u:'500 ml',c:65,p:16,k:300}, beef:{n:'Beef',u:'100 g raw',c:70,p:20,k:200}, tilapia:{n:'Tilapia',u:'small fish',c:250,p:25,k:150},
+  nuts:{n:'Groundnuts',u:'handful',c:25,p:8,k:170}, pb:{n:'Peanut butter',u:'tbsp',c:14,p:4,k:95}, avocado:{n:'Avocado',u:'medium',c:25,p:3,k:240},
+  uji:{n:'Uji',u:'big cup',c:10,p:3,k:130}, bread:{n:'Bread',u:'2 slices',c:10,p:5,k:160}, whey:{n:'Whey protein',u:'scoop',c:217,p:24,k:120},
+  creatine:{n:'Creatine',u:'5 g',c:58,p:0,k:0},
+};
+const SLOTS = { breakfast:{icon:'🌅',title:'Breakfast',time:'7:00 am'}, lunch:{icon:'🍛',title:'Lunch',time:'1:00 pm'},
+  snack:{icon:'🍌',title:'Snack',time:'4:30 pm'}, supp:{icon:'⚡',title:'Supplements',time:'Morning'}, dinner:{icon:'🌙',title:'Dinner',time:'7:30 pm'} };
+const MEAL_IDS = ['breakfast','lunch','snack','dinner'];
+// index = JS getDay(): 0 Sun ... 6 Sat. Items: [food, qty]
+const WEEK_MENU = {
+  1:{ breakfast:[['egg',3],['bread',1],['banana',1],['uji',1]], lunch:[['ugali',1],['beans',1],['sukuma',1],['oil',1]], snack:[['milk',1],['nuts',1]], supp:[['creatine',1],['whey',1]], dinner:[['rice',2],['omena',1],['cabbage',1],['oil',1]] },
+  2:{ breakfast:[['chapati',1],['egg',3],['milk',0.5],['banana',1]], lunch:[['rice',2],['ndengu',1],['spinach',1],['oil',1]], snack:[['bread',1],['pb',2],['egg',2]], supp:[['creatine',1],['whey',1]], dinner:[['ugali',1.5],['beef',1.5],['sukuma',1],['tomato',1]] },
+  3:{ breakfast:[['uji',1],['egg',3],['sweet',1],['nuts',1]], lunch:[['ugali',1],['tilapia',1],['cabbage',1],['oil',1]], snack:[['milk',1],['banana',1]], supp:[['creatine',1]], dinner:[['rice',1.5],['beans',1],['omena',0.5],['sukuma',1]] },
+  4:{ breakfast:[['bread',2],['egg',3],['pb',1],['uji',1]], lunch:[['ugali',1],['ndengu',1],['spinach',1],['oil',1]], snack:[['egg',2],['sweet',1],['nuts',1]], supp:[['creatine',1],['whey',1]], dinner:[['rice',2],['beef',1.5],['cabbage',1],['tomato',1]] },
+  5:{ breakfast:[['uji',1],['egg',3],['banana',1],['avocado',0.5]], lunch:[['chapati',2],['ndengu',1],['spinach',1]], snack:[['milk',1],['bread',1]], supp:[['creatine',1],['whey',1]], dinner:[['ugali',1.5],['omena',1.5],['sukuma',1],['oil',1]] },
+  6:{ breakfast:[['egg',4],['irish',1],['banana',1],['uji',1]], lunch:[['rice',2],['beans',1],['cabbage',1],['oil',1]], snack:[['nuts',1],['banana',1],['milk',0.5]], supp:[['creatine',1]], dinner:[['ugali',1],['tilapia',1],['sukuma',1],['oil',1]] },
+  0:{ breakfast:[['chapati',1],['egg',3],['milk',0.5]], lunch:[['rice',2],['beef',2],['cabbage',1],['tomato',1]], snack:[['nuts',1],['banana',1],['egg',2]], supp:[['creatine',1]], dinner:[['ugali',1],['ndengu',1],['omena',0.5],['spinach',1]] },
+};
+function slotSum(items){ let c=0,p=0,k=0; for (const [f,q] of items){ const x=FOODDB[f]; c+=x.c*q; p+=x.p*q; k+=x.k*q; } return { c:Math.round(c), p:Math.round(p), k:Math.round(k) }; }
+function itemText(items){ return items.map(([f,q]) => `${q} × ${FOODDB[f].n}${FOODDB[f].u ? ` (${FOODDB[f].u})` : ""}`).join(' + '); }
+function daySlots(dow){
+  const train = TRAIN_DAYS.includes(dow), m = WEEK_MENU[dow];
+  const order = train ? ['breakfast','lunch','snack','supp','dinner'] : ['breakfast','supp','lunch','snack','dinner'];
+  return order.map(id => {
+    const s = { id, ...SLOTS[id], items:m[id], ...slotSum(m[id]) };
+    if (train && id === 'snack'){ s.title = 'Pre-workout snack'; }
+    if (train && id === 'supp'){ s.time = 'Right after evening gym'; s.title = 'After training'; }
+    if (train && id === 'dinner'){ s.tip = 'Training day: extra half portion of ugali or rice.'; }
+    return s;
+  });
+}
+function dayTotals(dow){ return daySlots(dow).reduce((a,s) => ({ c:a.c+s.c, p:a.p+s.p, k:a.k+s.k }), { c:0, p:0, k:0 }); }
+let foodViewDow = new Date().getDay();
 const FOODS = [
   { n:'1 egg', p:6, k:75 }, { n:'Slice of bread', p:3, k:80 }, { n:'Milk, 250 ml', p:8, k:150 }, { n:'Mala, 500 ml', p:16, k:300 },
   { n:'Cup of uji with milk', p:8, k:220 }, { n:'Ugali, 1 serving', p:5, k:350 }, { n:'Rice, 1 cup', p:4, k:200 }, { n:'Chapati', p:5, k:250 },
@@ -662,7 +696,7 @@ function renderRest(body){
       <p class="mt-3 text-mute">Next session: <b class="text-fog">${DAY_NAMES[next]}, ${PLAN[next].title}</b></p>
       <div class="grid grid-cols-3 gap-2 mt-5">
         <div class="rounded-2xl bg-raise p-3"><p class="display text-3xl font-extrabold text-go">${t.p}</p><p class="text-mute text-xs">g protein</p></div>
-        <div class="rounded-2xl bg-raise p-3"><p class="display text-3xl font-extrabold text-go">${MEALS.filter(m => f.meals[m.id]).length}/4</p><p class="text-mute text-xs">meals</p></div>
+        <div class="rounded-2xl bg-raise p-3"><p class="display text-3xl font-extrabold text-go">${MEAL_IDS.filter(id => f.meals[id]).length}/4</p><p class="text-mute text-xs">meals</p></div>
         <div class="rounded-2xl bg-raise p-3"><p class="display text-3xl font-extrabold text-go">${(f.water*0.25).toFixed(1)}</p><p class="text-mute text-xs">litres water</p></div>
       </div>
       <button id="goto-food" class="mt-5 w-full rounded-2xl bg-go text-ink h-14 font-semibold">Open today's meals</button>
@@ -1015,7 +1049,7 @@ $('#meas-form').onsubmit = e => {
 function foodDay(d){ return S.food[d] || (S.food[d] = { meals:{}, extras:[], water:0, sleep:false }); }
 function foodTotals(f){
   let p = 0, k = 0;
-  for (const m of MEALS) if (f.meals[m.id]){ p += m.p; k += m.k; }
+  for (const sl of daySlots(new Date().getDay())) if (f.meals[sl.id]){ p += sl.p; k += sl.k; }
   for (const x of f.extras){ p += x.p; k += x.k; }
   return { p, k };
 }
@@ -1027,15 +1061,31 @@ function renderFood(){
       <p class="absolute inset-0 grid place-items-center text-center leading-none"><span><span class="display text-3xl font-extrabold">${val.toLocaleString()}</span><br><span class="text-xs text-mute">of ${goal.toLocaleString()} ${unit}</span></span></p></div><p class="text-sm mt-1 font-semibold">${label}</p></div>`;
   };
   $('#food-summary').innerHTML = `<div class="rounded-3xl bg-panel border border-line p-5 grid grid-cols-2 gap-2">${ring(t.p, 120, '#2fd27a', 'Protein', 'g')}${ring(t.k, 2800, '#f4c430', 'Calories', 'kcal')}</div>`;
-  $('#meals').innerHTML = MEALS.map(m => `
-    <label class="flex gap-4 rounded-3xl border p-5 cursor-pointer ${f.meals[m.id] ? 'bg-go/10 border-go/50' : 'bg-panel border-line'}">
-      <input type="checkbox" data-meal="${m.id}" ${f.meals[m.id] ? 'checked' : ''} class="mt-1 w-7 h-7 accent-[#2fd27a] shrink-0">
-      <span class="min-w-0">
-        <span class="flex items-baseline justify-between gap-2 flex-wrap"><span class="display text-2xl font-extrabold">${m.icon} ${m.title}</span><span class="text-mute text-sm">≈${m.p} g · ${m.k} kcal</span></span>
-        <span class="block mt-1">${esc(m.main)}</span>
-        <span class="block mt-2 text-mute text-sm">${esc(m.tip)}</span>
-      </span>
-    </label>`).join('');
+  const tDow = today.getDay(), vDow = foodViewDow, isToday = vDow === tDow, tot = dayTotals(vDow);
+  const order = [1,2,3,4,5,6,0];
+  const wk = order.reduce((a,d) => { const t = dayTotals(d); return { c:a.c+t.c, p:a.p+t.p, k:a.k+t.k }; }, { c:0, p:0, k:0 });
+  $('#meals').innerHTML = `
+    <div class="rounded-3xl bg-panel border border-line p-5">
+      <div class="flex items-baseline justify-between gap-2 flex-wrap"><h3 class="display text-2xl font-extrabold">Meal timetable</h3><span class="text-mute text-sm">${TRAIN_DAYS.includes(vDow) ? '🏋️ Training day' : '😴 Rest day'}</span></div>
+      <div class="mt-3 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Day">${order.map(d => `<button data-fdow="${d}" role="tab" aria-selected="${d===vDow}" class="shrink-0 rounded-2xl px-4 h-11 border font-semibold ${d===vDow ? 'bg-go text-ink border-go' : 'bg-raise border-line text-fog'}">${DAY_NAMES[d].slice(0,3)}${d===tDow ? ' · today' : ''}</button>`).join('')}</div>
+      <p class="mt-3 text-sm text-mute">${DAY_NAMES[vDow]}: ≈${tot.p} g protein · ${tot.k.toLocaleString()} kcal · KES ${tot.c.toLocaleString()}${isToday ? '' : ' · tick meals on the day itself'}</p>
+    </div>
+    ${daySlots(vDow).map(sl => {
+      const done = isToday && f.meals[sl.id];
+      return `<label class="flex gap-4 rounded-3xl border p-5 ${isToday ? 'cursor-pointer' : ''} ${done ? 'bg-go/10 border-go/50' : 'bg-panel border-line'}">
+        ${isToday ? `<input type="checkbox" data-meal="${sl.id}" ${done ? 'checked' : ''} class="mt-1 w-7 h-7 accent-[#2fd27a] shrink-0">` : `<span class="w-7 shrink-0 text-center text-xl" aria-hidden="true">${sl.icon}</span>`}
+        <span class="min-w-0 flex-1">
+          <span class="block text-volt text-sm font-semibold">${esc(sl.time)}</span>
+          <span class="flex items-baseline justify-between gap-2 flex-wrap"><span class="display text-2xl font-extrabold">${isToday ? sl.icon + ' ' : ''}${esc(sl.title)}</span><span class="text-mute text-sm">≈${sl.p} g · ${sl.k} kcal · KES ${sl.c}</span></span>
+          <span class="block mt-1">${esc(itemText(sl.items))}</span>
+          ${sl.tip ? `<span class="block mt-2 text-mute text-sm">${esc(sl.tip)}</span>` : ''}
+        </span>
+      </label>`; }).join('')}
+    <div class="rounded-3xl bg-raise border border-line p-5 text-sm">
+      <p><b>Whole week:</b> ≈${Math.round(wk.p/7)} g protein and ${Math.round(wk.k/7).toLocaleString()} kcal a day · about KES ${wk.c.toLocaleString()} a week including supplements.</p>
+      <p class="mt-2 text-mute">Training Mon, Tue, Thu, Fri in the evening: the 4:30 pm snack fuels the session, whey and creatine go straight after, then dinner. Prices and amounts are estimates from your nutrition sheet.</p>
+    </div>`;
+  $('#meals').querySelectorAll('[data-fdow]').forEach(b => b.onclick = () => { foodViewDow = +b.dataset.fdow; renderFood(); });
   $('#meals').querySelectorAll('[data-meal]').forEach(c => c.onchange = () => { f.meals[c.dataset.meal] = c.checked; save(); renderFood(); });
   $('#quick-foods').innerHTML = FOODS.map((x,i) => `<button data-food="${i}" class="rounded-2xl bg-raise border border-line min-h-14 px-3 py-2 text-left"><span class="block font-semibold text-sm">+ ${esc(x.n)}</span><span class="block text-xs text-mute">${x.p} g · ${x.k} kcal</span></button>`).join('');
   $('#quick-foods').querySelectorAll('[data-food]').forEach(b => b.onclick = () => { const x = FOODS[+b.dataset.food]; f.extras.push({ ...x }); save(); toast(`Added ${x.n}`); renderFood(); });
